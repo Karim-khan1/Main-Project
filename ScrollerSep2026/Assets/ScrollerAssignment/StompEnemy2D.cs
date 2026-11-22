@@ -47,6 +47,18 @@ public sealed class StompEnemy2D : MonoBehaviour
     private Vector2 spawnPosition;
     private Vector3 visualScale;
 
+    // Hooks for enemies with their own actions (e.g. a skeleton's sword swing): hold position, face a side,
+    // and play another animation in place of the walk cycle. The stomp hit flash still takes priority.
+    private Sprite[] actionFrames;
+    private float actionStartedAt;
+    private float actionFramesPerSecond;
+    public float FacingDirection => direction;
+    public bool WasHitRecently => Time.time - lastHitAt < .32f;
+    public void HoldPosition(float seconds) => stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
+    public void Face(float sign) { if (Mathf.Abs(sign) > .01f) direction = Mathf.Sign(sign); }
+    public void PlayAction(Sprite[] frames, float fps) { actionFrames = frames; actionFramesPerSecond = Mathf.Max(1f, fps); actionStartedAt = Time.time; }
+    public void StopAction() => actionFrames = null;
+
     public void Configure(SpriteRenderer renderer, Sprite[] moving, Sprite[] hit,
         float patrolLeft, float patrolRight, float patrolSpeed, Color bodyTint)
     {
@@ -100,11 +112,20 @@ public sealed class StompEnemy2D : MonoBehaviour
     private void Update()
     {
         if (visual == null || Time.timeScale <= 0f) return;
-        Sprite[] frames = Time.time - lastHitAt < .32f && hitFrames != null && hitFrames.Length > 0 ? hitFrames : moveFrames;
+        bool hitShowing = Time.time - lastHitAt < .32f && hitFrames != null && hitFrames.Length > 0;
+        if (!hitShowing && !IsDefeated && actionFrames != null && actionFrames.Length > 0)
+        {
+            int f = Mathf.FloorToInt(Mathf.Max(0f, Time.time - actionStartedAt) * actionFramesPerSecond);
+            visual.sprite = actionFrames[Mathf.Min(f, actionFrames.Length - 1)];
+        }
+        else
+        {
+        Sprite[] frames = hitShowing ? hitFrames : moveFrames;
         if (frames != null && frames.Length > 0)
         {
             float elapsed = frames == hitFrames ? Time.time - lastHitAt : Time.time;
             visual.sprite = frames[Mathf.FloorToInt(Mathf.Max(0f, elapsed) * framesPerSecond) % frames.Length];
+        }
         }
         visual.flipX = direction > 0f;
         if (IsDefeated)
@@ -198,6 +219,7 @@ public sealed class StompEnemy2D : MonoBehaviour
         lastStomper = null;
         awaitingSeparation = false;
         direction = startMovingRight ? 1f : -1f;
+        actionFrames = null;
         body.position = spawnPosition;
         body.simulated = true;
         hitbox.enabled = true;
