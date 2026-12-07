@@ -29,6 +29,8 @@ public sealed class StompEnemy2D : MonoBehaviour
     [Min(1)] public int contactDamage = 1;
 
     public const int HitsToDefeat = 2;
+    [Tooltip("Stomps needed to defeat it (armoured knights take more).")]
+    [Min(1)] public int hitsNeeded = HitsToDefeat;
     public int RemainingHits { get; private set; } = HitsToDefeat;
     public bool IsDefeated => RemainingHits == 0;
     public event Action<StompEnemy2D> Defeated;
@@ -90,6 +92,7 @@ public sealed class StompEnemy2D : MonoBehaviour
         body.useFullKinematicContacts = true;
         hitbox.isTrigger = false;
         spawnPosition = body.position;
+        RemainingHits = Mathf.Max(1, hitsNeeded);
         direction = startMovingRight ? 1f : -1f;
         if (visual != null) visualScale = visual.transform.localScale;
     }
@@ -137,7 +140,7 @@ public sealed class StompEnemy2D : MonoBehaviour
         }
         else
         {
-            Color damagedTint = RemainingHits == 1 ? Color.Lerp(tint, new Color(1f, .58f, .62f), .35f) : tint;
+            Color damagedTint = RemainingHits < Mathf.Max(1, hitsNeeded) ? Color.Lerp(tint, new Color(1f, .58f, .62f), .35f) : tint;
             visual.color = Time.time - lastHitAt < .12f ? Color.white : damagedTint;
         }
     }
@@ -213,7 +216,7 @@ public sealed class StompEnemy2D : MonoBehaviour
     public void ResetEnemy()
     {
         if (body == null) return;
-        RemainingHits = HitsToDefeat;
+        RemainingHits = Mathf.Max(1, hitsNeeded);
         nextStompAt = stunnedUntil = 0f;
         lastHitAt = float.NegativeInfinity;
         lastStomper = null;

@@ -39,6 +39,9 @@ public class Player : MonoBehaviour
     [SerializeField] private float wallCheckDistance;
     [SerializeField] private LayerMask whatIsGround;
     private bool isGrounded;
+    // ice and snow (ScrollerAssignment.SurfaceTraction2D on the ground underfoot)
+    public float Traction { get; private set; } = 1f;
+    private float surfaceSpeed = 1f;
     private bool isAirborne;
     private bool isWallDetected;
 
@@ -271,7 +274,14 @@ public class Player : MonoBehaviour
 
     private void HandleCollision()
     {
-        isGrounded = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, whatIsGround);
+        RaycastHit2D groundHit = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, whatIsGround);
+        isGrounded = groundHit;
+        if (isGrounded)
+        {
+            var surface = groundHit.collider.GetComponentInParent<ScrollerAssignment.SurfaceTraction2D>();
+            Traction = surface != null ? surface.traction : 1f;
+            surfaceSpeed = surface != null ? surface.speedMultiplier : 1f;
+        }
         isWallDetected = Physics2D.Raycast(transform.position, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
     }
 
@@ -292,7 +302,11 @@ public class Player : MonoBehaviour
         if (isWallJumping)
             return;
 
-        rb.linearVelocity = new Vector2(xInput * moveSpeed, rb.linearVelocity.y);
+        float target = xInput * moveSpeed * surfaceSpeed;
+        // on ice the feet slip: speed changes slowly, so the frog slides on after letting go
+        float vx = !isGrounded || Traction >= .99f ? target
+            : Mathf.MoveTowards(rb.linearVelocity.x, target, moveSpeed * Mathf.Lerp(.6f, 12f, Traction) * Time.deltaTime);
+        rb.linearVelocity = new Vector2(vx, rb.linearVelocity.y);
     }
 
     private void HandleFlip()

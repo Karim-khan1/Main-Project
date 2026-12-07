@@ -44,6 +44,7 @@ namespace ScrollerAssignment
         {
             if(!player || player.IsDead || !IsInRange(player) || !IsUnlocked || PauseMenuUI.IsAnyMenuOpen || Time.timeScale<=0 || AssignmentTravel.IsLoading) return false;
             if(!Application.CanStreamedLevelBeLoaded(destinationScene)) {Debug.LogError("Portal destination is not registered: "+destinationScene);return false;}
+            PlayerProgress.CompleteStage(gameObject.scene.name);
             AssignmentTravel.Load(destinationScene,player.CurrentHealth);
             return true;
         }

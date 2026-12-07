@@ -35,6 +35,8 @@ public class PlayerLife2D : MonoBehaviour
     private void Awake()
     {
         maxHealth = MaxHealth;
+        // level-ups add hearts (ScrollerAssignment.PlayerProgress), carried from stage to stage
+        if (GetComponent<Player>()) { baseMaxHealth = maxHealth; maxHealth += ScrollerAssignment.PlayerProgress.HealthBonus; }
         currentHealth = maxHealth;
         initialized = true;
         rb = GetComponent<Rigidbody2D>();
@@ -50,6 +52,12 @@ public class PlayerLife2D : MonoBehaviour
     public bool TryTakeDamage(int damage)
     {
         if (IsDead || damage <= 0 || IsInvulnerable || Time.timeScale <= 0f) return false;
+        if (GetComponent<Player>())
+        {
+            // shop upgrades: defense softens heavy hits, armour plates soak hits before health
+            damage = ScrollerAssignment.PlayerStats.Absorb(damage);
+            if (damage <= 0) { invulnerableUntil = Time.time + invulnerabilitySeconds; Damaged?.Invoke(); return true; }
+        }
         currentHealth = Mathf.Max(0, CurrentHealth - damage);
         invulnerableUntil = Time.time + invulnerabilitySeconds;
         HealthChanged?.Invoke(CurrentHealth, MaxHealth);
@@ -59,6 +67,16 @@ public class PlayerLife2D : MonoBehaviour
     }
 
     public void TakeDamage(int damage) => TryTakeDamage(damage);
+
+    private int baseMaxHealth = -1;
+    /// <summary>Raises the maximum health (a level up); optionally fills health to the new maximum.</summary>
+    public void RaiseMaxHealth(int amount, bool refill)
+    {
+        if (amount <= 0) return;
+        maxHealth = MaxHealth + amount;
+        if (refill && !IsDead) currentHealth = maxHealth;
+        HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+    }
 
     public void Heal(int amount)
     {
